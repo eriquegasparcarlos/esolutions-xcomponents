@@ -329,7 +329,7 @@ Los filtros se configuran en el backend:
     [
         'name' => 'status',
         'label' => 'Estado',
-        'type' => 'select',           // 'select', 'input', 'tree-select'
+        'type' => 'select',           // 'select', 'input', 'tree-select', 'buttons'
         'options' => [...],
         'default' => 'all',
         'includeAllOption' => true,
@@ -348,6 +348,45 @@ Los filtros se configuran en el backend:
     ],
 ]
 ```
+
+### Filtro de botones (`type: 'buttons'`)
+
+Las opciones a la vista, cada una con su cantidad: los pasos de un proceso o los estados
+de una lista de trabajo ("Pendientes 3", "En proceso 1", "Listos 2"). Se dibuja en la
+misma fila que el buscador, a su altura, y la opción elegida queda con el color de marca.
+Siempre hay una elegida (la de `default`); tocar la elegida no hace nada.
+
+```php
+// esolutions/datatable >= 2.5
+Filter::makeInput('input', 'Buscar', 'col-24 col-md-7'),
+Filter::makeButtons('status', 'Estado', [
+    ['id' => 'pending', 'name' => 'Pendientes', 'count' => 3],
+    ['id' => 'late', 'name' => 'Atrasados', 'color' => '#c10015', 'count' => 0, 'hideEmpty' => true],
+    ['id' => 'ready', 'name' => 'Listos', 'color' => '#21ba45', 'count' => 2],
+    ['id' => 'any', 'name' => 'Todos'],
+], 'col-24 col-md-17'),
+```
+
+| Clave de la opción | Para qué |
+|---|---|
+| `id`, `name` | El valor que viaja en `filters` y el texto del botón. |
+| `color` | Un punto de color antes del texto (cualquier color CSS). |
+| `count` | La cantidad a la derecha del texto. Sin `count`, no se muestra. |
+| `hideEmpty` | La opción se ve solo con cantidad mayor que cero (o si es la elegida). |
+
+**Las cantidades viajan en cada respuesta de registros**, no solo en la configuración
+inicial, porque cambian con cada acción sobre las filas:
+
+```json
+{ "meta": { "filter_counts": { "status": { "pending": 3, "late": 1, "ready": 2 } } } }
+```
+
+La tabla las pone en sus botones en cada carga: la cantidad y las filas salen del mismo
+pedido y no se contradicen. Una opción que no figura en `filter_counts` conserva la suya.
+
+Usa `'any'` (no `'all'`) para la opción "Todos" si el backend trata `'all'` como "sin
+filtro, usar el valor por defecto". `clearFilters()` lo devuelve a su `default`, y elegir
+la opción por defecto no cuenta como filtro activo.
 
 ## Acciones de Fila
 

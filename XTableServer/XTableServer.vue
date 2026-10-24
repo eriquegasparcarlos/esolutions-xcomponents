@@ -335,6 +335,8 @@ const isMobileView = computed(
  */
 const hasActiveFilters = computed(() => {
   return filters.value.some(f => {
+    // Un filtro de botones siempre tiene uno elegido: cuenta solo si no es el de por defecto.
+    if (f.type === 'buttons') return f.value !== (f.default ?? null)
     if (f.value !== null && f.value !== undefined && f.value !== '' && f.value !== 'all') return true
     if (f.dateStart || f.dateEnd) return true
     if (f.monthStart || f.monthEnd) return true
@@ -622,6 +624,45 @@ async function onFilterChange(filter) {
 }
 
 // -------------------------
+// Filtro de botones
+// -------------------------
+/**
+ * Filtro `type: 'buttons'`: las opciones a la vista, cada una con su cantidad (los pasos de
+ * un proceso, los estados de una lista de trabajo). Tocar una la elige; tocar la elegida no
+ * hace nada (siempre hay una).
+ */
+function selectButtonFilter(filter, id) {
+  if (filter.value === id) return
+  filter.value = id
+  onFilterChange(filter)
+}
+
+/** Una opción con `hideEmpty` se ve solo con cantidad (o si es la elegida). */
+function visibleButtonOptions(filter) {
+  return (filter.options || []).filter(
+    (option) => !option.hideEmpty || Number(option.count) > 0 || filter.value === option.id,
+  )
+}
+
+/**
+ * Las cantidades cambian con cada acción sobre las filas, así que viajan en CADA respuesta de
+ * registros (`meta.filter_counts.{filtro}.{opcion}`) y no solo en la configuración inicial:
+ * la cantidad y las filas salen del mismo pedido y no se contradicen.
+ */
+function applyFilterCounts(counts) {
+  if (!counts || typeof counts !== 'object') return
+  filters.value.forEach((filter) => {
+    const byOption = counts[filter.name]
+    if (filter.type !== 'buttons' || !byOption) return
+    filter.options = (filter.options || []).map((option) =>
+      Object.prototype.hasOwnProperty.call(byOption, option.id)
+        ? { ...option, count: byOption[option.id] }
+        : option,
+    )
+  })
+}
+
+// -------------------------
 // Fetch init + data
 // -------------------------
 /**
@@ -812,6 +853,7 @@ const fetchData = async () => {
     pagination.value.sortBy = response.data.meta.sort_by
     pagination.value.descending = response.data.meta.descending
     unfilteredTotal.value = response.data.meta.unfiltered_total ?? null
+    applyFilterCounts(response.data.meta.filter_counts)
 
     // Cada carga expone la respuesta completa (data + meta) para que el
     // consumidor pueda leer totales/resúmenes del backend (p.ej. reporte de
@@ -986,7 +1028,7 @@ const setFilterValues = (savedFilters) => {
 /** Limpia todos los filtros (value + rangos de fecha/mes) y re-fetch. */
 function clearFilters() {
   filters.value.forEach(f => {
-    f.value = f.includeAllOption ? 'all' : null
+    f.value = f.type === 'buttons' ? (f.default ?? null) : f.includeAllOption ? 'all' : null
     f.dateStart = null
     f.dateEnd = null
     f.monthStart = null
@@ -1214,6 +1256,35 @@ defineExpose({
             :option-children="filter.optionChildren || 'children'"
             @update:model-value="onFilterChange(filter)"
           />
+
+          <!-- Botones con su cantidad: la opción elegida queda marcada con el color de marca. -->
+          <div
+            v-else-if="filter.type === 'buttons'"
+            class="x-table-filter-buttons"
+            role="group"
+            :aria-label="filter.label || undefined"
+          >
+            <button
+              v-for="option in visibleButtonOptions(filter)"
+              :key="option.id"
+              type="button"
+              class="x-table-filter-buttons__btn"
+              :class="{ 'x-table-filter-buttons__btn--on': filter.value === option.id }"
+              :aria-pressed="filter.value === option.id"
+              @click="selectButtonFilter(filter, option.id)"
+            >
+              <span
+                v-if="option.color"
+                class="x-table-filter-buttons__dot"
+                :style="{ background: option.color }"
+              />
+              {{ option.name }}
+              <span
+                v-if="option.count !== undefined && option.count !== null"
+                class="x-table-filter-buttons__count"
+              >{{ option.count }}</span>
+            </button>
+          </div>
         </div>
       </div>
     </q-card-section>

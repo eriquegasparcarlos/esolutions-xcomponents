@@ -286,3 +286,81 @@
   align-items: center;
   gap: 4px;
 }
+
+// --------------------------------------------------------------------------
+// Filtro de botones (`type: 'buttons'`): las opciones a la vista con su cantidad.
+// Misma altura y radio que el buscador de la fila, para leerse como una sola fila de
+// controles. La elegida, con el color de marca.
+// --------------------------------------------------------------------------
+.x-table-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.x-table-filter-buttons__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--x-border, rgba(0, 0, 0, 0.12));
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+
+  &:hover {
+    background: x-brand-a(0.06);
+  }
+
+  &:focus-visible {
+    outline: 2px solid x-brand();
+    outline-offset: 1px;
+  }
+
+  &--on {
+    border-color: x-brand();
+    background: x-brand-a(0.1);
+    color: x-brand();
+    font-weight: 600;
+  }
+}
+
+.x-table-filter-buttons__count {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.x-table-filter-buttons__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+// En el celular, una tira que se desliza de lado: en renglones ocupaba el alto de tres
+// botones antes de la primera fila de la tabla.
+@media (max-width: 599px) {
+  .x-table-filter-buttons {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+
+body.body--dark .x-table-filter-buttons__btn {
+  border-color: rgba(255, 255, 255, 0.16);
+}
