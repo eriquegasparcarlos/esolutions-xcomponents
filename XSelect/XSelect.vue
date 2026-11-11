@@ -163,6 +163,9 @@ const computedOptions = computed(() => {
 });
 
 const isFilterable = computed(() => !!props.remoteUrl || !!props.filterLocal || !!externalFilter.value);
+// `hide-selected` y `fill-input` son del select simple: muestran lo elegido como texto del buscador. En el múltiple
+// escondían los chips y lo elegido no se veía (al volver a hacer clic se desmarcaba).
+const isMultiple = computed(() => attrs.multiple !== undefined && attrs.multiple !== false);
 const optionsToShow = computed(() => {
   if (props.filterLocal && localFilteredOptions.value !== null) {
     return localFilteredOptions.value;
@@ -377,8 +380,8 @@ function onSelect(val) {
                 'no-error-icon': true,
                 'hide-bottom-space': !errorMessage,
               }"
-              :hide-selected="isFilterable"
-              :fill-input="isFilterable"
+              :hide-selected="isFilterable && !isMultiple"
+              :fill-input="isFilterable && !isMultiple"
               :use-input="isFilterable"
               :dense="props.dense"
               :options-dense="props.dense"

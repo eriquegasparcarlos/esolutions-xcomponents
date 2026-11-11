@@ -161,6 +161,10 @@ slot `#option` propio puede leer lo que necesite:
 />
 ```
 
+Con búsqueda (`filter-local` o `remote-url`) el múltiple sigue mostrando lo elegido: `hide-selected` y `fill-input`
+solo se ponen al select simple (desde 2.36.1; antes escondían los chips y, al volver a hacer clic en una opción, se
+desmarcaba).
+
 ### Obtener objeto completo al seleccionar
 
 ```vue
