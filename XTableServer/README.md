@@ -17,6 +17,7 @@ import XTableServer from '@/components/XTableServer/XTableServer.vue'
 | `resource` | `String` | *required* | Ruta base del recurso API (ej: `'users'`, `'documents'`) |
 | `hideHeaderWhenEmpty` | `Boolean` | `false` | Oculta titulo, botones y filtros cuando la tabla esta vacia *de origen* (sin registros y sin filtros activos) y deja el boton "nuevo" en el centro. Apagado por defecto desde v2.33.0: la tabla vacia conserva su header y sus acciones. Ver **Tabla vacia**. |
 | `mobileBreakpoint` | `String \| Number` | `'md'` | Ancho por debajo del cual se dibujan TARJETAS. Breakpoint de Quasar (`'sm'`/`'md'`/`'lg'`/`'xl'`) o px |
+| `expandable` | `Boolean` | `false` | Agrega una columna de chevron: cada fila se abre y muestra debajo el slot `#expanded-row`. Ver **Filas expandibles**. |
 
 ## Tabla vacia
 
@@ -440,6 +441,7 @@ Las acciones se definen por fila en el backend:
 |---|---|---|
 | `#header-left` | A la **izquierda del título** de la tabla | Contenido contextual antes del título — típicamente un botón de volver (`← Título`). |
 | `#header-buttons` | A la **derecha**, junto a los botones del header (refresh, columnas) | Botones extra del consumidor además de los `headerButtons` del backend. |
+| `#expanded-row` | **Debajo de la fila**, al ancho de la tabla | El detalle de esa fila. Recibe `{ row }`. Requiere `expandable`. Ver **Filas expandibles**. |
 
 Ejemplo — botón de volver a la izquierda del título:
 
@@ -460,6 +462,32 @@ import { ic } from '@esolutions/x-components/icons'
 ```
 
 En vista móvil (sin header de tabla) el slot `#header-left` no se muestra.
+
+## Filas expandibles (v2.37.0)
+
+Con `expandable`, cada fila lleva un chevron al inicio y se abre mostrando debajo lo que el
+consumidor ponga en `#expanded-row`. El slot recibe `{ row }` y ocupa el ancho de la tabla.
+
+```vue
+<x-table-server resource="payroll/runs/12/employees" expandable>
+  <template #expanded-row="{ row }">
+    <mis-documentos :employee-id="row.employee_id" />
+  </template>
+</x-table-server>
+```
+
+Qué conviene saber:
+
+- **El detalle es del consumidor.** La tabla no sabe qué hay adentro ni lo pide al servidor:
+  sólo decide quién está abierto. Lo de adentro se monta cuando la fila se abre (`v-if`, no
+  `v-show`), así que un componente que pida datos al montarse no los pide hasta entonces.
+- **Varias filas a la vez.** No es un acordeón: abrir una no cierra las otras.
+- **Se combina con la selección masiva.** Si el backend declara `bulkActions`, la fila lleva
+  checkbox y chevron, en ese orden.
+- **Sólo en escritorio.** En la vista de tarjetas la fila ya es tocable y abre su menú de
+  acciones; un segundo gesto sobre lo mismo competiría con el primero.
+- **Los métodos expuestos** `collapseAll()` y `expandedRows` sirven para cerrar todo cuando
+  el consumidor cambia de contexto y el detalle abierto ya no corresponde a lo que se ve.
 
 ## Vista Movil
 

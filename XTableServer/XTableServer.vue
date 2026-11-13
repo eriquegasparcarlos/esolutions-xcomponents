@@ -51,6 +51,22 @@ const props = defineProps({
    * `$q.platform.is.mobile` sigue forzando tarjetas al margen del ancho.
    */
   mobileBreakpoint: { type: [String, Number], default: 'md' },
+  /**
+   * Agrega una columna de chevron al inicio: cada fila se abre y muestra debajo
+   * lo que el consumidor ponga en el slot `expanded-row`, que recibe `{ row }`.
+   *
+   * Es opt-in y no cambia nada de la tabla que no lo pide. Se combina con los
+   * checkboxes de seleccion masiva: si el backend declara `bulkActions`, la fila
+   * lleva checkbox y chevron, en ese orden.
+   *
+   * Solo en escritorio. En la vista de tarjetas la fila ya es tocable y abre su
+   * menu de acciones, asi que un segundo gesto sobre el mismo elemento competiria
+   * con el primero; el consumidor resuelve ahi con una accion del menu.
+   *
+   * El detalle vive en el consumidor, no aca: este componente no sabe que hay
+   * adentro ni lo pide al servidor. La tabla solo decide quien esta abierto.
+   */
+  expandable: { type: Boolean, default: false },
 })
 
 const instancia = getCurrentInstance()
@@ -117,6 +133,38 @@ function executeBulkAction(bulkAction) {
 const selectedRows = ref([])
 
 const selectedCount = computed(() => selectedRows.value.length)
+
+/*
+| --- Filas expandidas (prop `expandable`) ---
+|
+| Los ids abiertos, no la fila entera: `rows` se reemplaza en cada pagina y en cada
+| filtro, asi que guardar el objeto dejaria colgado el de la pagina anterior.
+|
+| Varias a la vez. Un acordeon de una sola seria mas prolijo de mirar, pero el caso
+| de uso es comparar dos filas, y cerrar la primera al abrir la segunda obliga a
+| ir y venir.
+*/
+const expandedRows = ref([])
+
+const isExpanded = (id) => expandedRows.value.includes(id)
+
+const toggleExpand = (id) => {
+  const i = expandedRows.value.indexOf(id)
+  if (i === -1) expandedRows.value.push(id)
+  else expandedRows.value.splice(i, 1)
+}
+
+const collapseAll = () => {
+  expandedRows.value = []
+}
+
+/**
+ * Cuantas columnas ocupa la fila del detalle.
+ *
+ * Las de datos mas las dos que agrega el componente, cada una si corresponde. Con
+ * un numero fijo el detalle queda corto o se pasa, y la fila se dibuja torcida.
+ */
+const expandedColspan = (cols) => cols.length + (props.expandable ? 1 : 0) + (isSelectable.value ? 1 : 0)
 
 const allVisibleSelected = computed(() => {
   if (rows.value.length === 0) return false
@@ -1050,6 +1098,10 @@ defineExpose({
   clearSelection,
   selectedRows,
   rows,
+  // Filas expandidas: el consumidor cierra todo cuando cambia de contexto (otro
+  // mes, otro filtro) y el detalle abierto ya no corresponde a lo que se ve.
+  collapseAll,
+  expandedRows,
 })
 </script>
 
@@ -1310,10 +1362,10 @@ defineExpose({
       :hide-pagination="isEmpty"
       @request="onRequest"
     >
-      <!-- Header: agrega checkbox de seleccion masiva al inicio -->
-      <template v-if="isSelectable && !isMobileView" v-slot:header="props">
+      <!-- Header: agrega checkbox de seleccion masiva y/o hueco del chevron al inicio -->
+      <template v-if="(isSelectable || expandable) && !isMobileView" v-slot:header="props">
         <q-tr :props="props">
-          <q-th auto-width class="x-table-select-cell">
+          <q-th v-if="isSelectable" auto-width class="x-table-select-cell">
             <q-checkbox
               :model-value="allVisibleSelected"
               :indeterminate-value="someVisibleSelected"
@@ -1322,22 +1374,35 @@ defineExpose({
               @update:model-value="toggleAllVisible"
             />
           </q-th>
+          <!-- El chevron no tiene encabezado: la columna existe solo para alinear. -->
+          <q-th v-if="expandable" auto-width class="x-table-expand-cell" />
           <q-th v-for="col in props.cols" :key="col.name" :props="props">
             {{ col.label }}
           </q-th>
         </q-tr>
       </template>
 
-      <!-- Body: agrega checkbox por fila + clase "selected" -->
-      <template v-if="isSelectable && !isMobileView" v-slot:body="props">
+      <!-- Body: agrega checkbox por fila + clase "selected" + chevron de detalle -->
+      <template v-if="(isSelectable || expandable) && !isMobileView" v-slot:body="props">
         <q-tr :props="props"
-              :class="[{ 'x-table-row--selected': selectedRows.includes(props.row.id) }, props.row._row_class]">
-          <q-td auto-width class="x-table-select-cell">
+              :class="[{ 'x-table-row--selected': selectedRows.includes(props.row.id), 'x-table-row--expanded': expandable && isExpanded(props.row.id) }, props.row._row_class]">
+          <q-td v-if="isSelectable" auto-width class="x-table-select-cell">
             <q-checkbox
               :model-value="selectedRows.includes(props.row.id)"
               dense
               size="sm"
               @update:model-value="toggleRow(props.row.id)"
+            />
+          </q-td>
+          <q-td v-if="expandable" auto-width class="x-table-expand-cell">
+            <q-btn
+              flat
+              round
+              dense
+              size="sm"
+              :icon="isExpanded(props.row.id) ? ic('expand') : ic('next')"
+              :aria-expanded="isExpanded(props.row.id)"
+              @click="toggleExpand(props.row.id)"
             />
           </q-td>
           <q-td v-for="col in props.cols" :key="col.name" :props="props">
@@ -1372,6 +1437,18 @@ defineExpose({
             <template v-else>
               <x-cell-column-renderer :cell="col.value" :row="props.row" @refresh="fetchData" @loading="val => loading = val" @cell-action="(a) => performAction({ action: a }, props.row)" />
             </template>
+          </q-td>
+        </q-tr>
+        <!--
+          La fila del detalle. Ocupa el ancho entero y la llena el consumidor; este
+          componente no sabe que va adentro.
+
+          `v-if` y no `v-show`: lo de adentro suele pedir datos al montarse, y con
+          `v-show` las filas cerradas los pedirian todas al dibujar la pagina.
+        -->
+        <q-tr v-if="expandable && isExpanded(props.row.id)" :props="props" class="x-table-row--detail">
+          <q-td :colspan="expandedColspan(props.cols)">
+            <slot name="expanded-row" :row="props.row" />
           </q-td>
         </q-tr>
       </template>

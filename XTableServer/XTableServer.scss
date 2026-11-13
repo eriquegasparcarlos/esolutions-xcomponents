@@ -280,6 +280,46 @@
   padding: 4px 8px !important;
 }
 
+// --------------------------------------------------------------------------
+// Filas expandibles (prop `expandable`): la columna del chevron y el detalle.
+// --------------------------------------------------------------------------
+
+// Celda del chevron. Mismo ancho que la del checkbox, para que las dos juntas
+// no empujen la primera columna de datos.
+.x-table-expand-cell {
+  width: 36px !important;
+  padding: 2px 4px !important;
+}
+
+// La fila abierta y su detalle se leen como un bloque: misma trama de fondo y
+// sin la linea que normalmente las separa.
+.x-table-row--expanded > td {
+  border-bottom: none !important;
+}
+
+.x-table-row--expanded,
+.x-table-row--detail {
+  background-color: var(--x-table-row-detail-bg, #fafafa);
+}
+
+// El detalle no se ilumina al pasar por encima: no es una fila que se pueda
+// elegir, es el contenido de la de arriba.
+.x-table-row--detail:hover {
+  background-color: var(--x-table-row-detail-bg, #fafafa) !important;
+}
+
+.x-table-row--detail > td {
+  padding: 0 8px 12px !important;
+}
+
+body.body--dark {
+  .x-table-row--expanded,
+  .x-table-row--detail,
+  .x-table-row--detail:hover {
+    --x-table-row-detail-bg: rgba(255, 255, 255, 0.04);
+  }
+}
+
 // Celda de acciones (alineada a la derecha por defecto)
 .x-table-actions-cell {
   display: inline-flex;
