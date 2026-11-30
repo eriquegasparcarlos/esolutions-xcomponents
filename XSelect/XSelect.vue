@@ -24,7 +24,11 @@ const externalFilter = computed(() => (typeof attrs.onFilter === 'function' ? at
 
 const selectRef = ref(null);
 const remoteOptions = ref([]);
-const localFilteredOptions = ref(null);
+// Lo escrito en el buscador local; null, sin filtrar. Se guarda el texto y no la lista ya
+// filtrada: QSelect (2.35) pide las opciones apenas se monta si el valor todavía no tiene
+// etiqueta, y con las opciones aún en camino quedaba guardada una lista vacía — el campo
+// mostraba el id y el desplegable salía sin opciones hasta volver a escribir.
+const localFilter = ref(null);
 
 // cache de última búsqueda remota
 const lastSearch = ref({ query: '', results: [] });
@@ -167,10 +171,16 @@ const isFilterable = computed(() => !!props.remoteUrl || !!props.filterLocal || 
 // escondían los chips y lo elegido no se veía (al volver a hacer clic se desmarcaba).
 const isMultiple = computed(() => attrs.multiple !== undefined && attrs.multiple !== false);
 const optionsToShow = computed(() => {
-  if (props.filterLocal && localFilteredOptions.value !== null) {
-    return localFilteredOptions.value;
-  }
-  return computedOptions.value;
+  if (!props.filterLocal || props.remoteUrl || !localFilter.value) return computedOptions.value;
+
+  const needle = normalizeForFilter(localFilter.value);
+
+  // «Todos» solo sale sin texto; «Agregar nuevo», siempre.
+  return computedOptions.value.filter(opt => {
+    if (opt.value === '__add_new__') return true;
+    if (props.includeAllOption && opt.value === 'all') return false;
+    return normalizeForFilter(opt.label).includes(needle);
+  });
 });
 
 let lastRequestId = 0;
@@ -184,7 +194,6 @@ async function handleRemoteFilter(val, update, abort) {
   if (props.enforceMinChars && str.length < props.minChars) {
     if (!props.preserveResults) {
       remoteOptions.value = [];
-      localFilteredOptions.value = null;
     }
     abort && abort();
     update();
@@ -220,7 +229,6 @@ async function handleRemoteFilter(val, update, abort) {
     }
   } finally {
     if (rid === lastRequestId) {
-      localFilteredOptions.value = null;
       update();
     }
   }
@@ -236,21 +244,7 @@ function normalizeForFilter (str) {
 }
 
 function handleLocalFilter(val, update) {
-  const fromAttrs = attrs.options || [];
-  const needle = normalizeForFilter(val);
-  // Se conserva la opción COMPLETA (`...opt`), igual que en computedOptions: un #option
-  // propio del consumidor lee sus campos (nombre, logo, badges) y reducirla a {value,label}
-  // dejaba la lista en blanco — el filtro corre también al abrir, con el texto vacío.
-  let filtered = fromAttrs
-    .filter(opt => normalizeForFilter(opt[props.optionLabel]).includes(needle))
-    .map(opt => ({ ...opt, value: opt[props.optionValue], label: opt[props.optionLabel] }));
-
-  if (!val && props.includeAllOption) {
-    filtered = [{ label: 'Todos', value: 'all' }, ...filtered];
-  }
-  if (props.showAddNewOption) filtered.push(ADD_NEW_OPTION.value);
-
-  localFilteredOptions.value = filtered;
+  localFilter.value = val || null;
   update();
 }
 
@@ -265,7 +259,6 @@ function onFilter(val, update, abort) {
     handleLocalFilter(val, update);
   } else {
     update();
-    localFilteredOptions.value = null;
   }
 }
 
@@ -344,7 +337,7 @@ function onSelect(val) {
       }
       if (!props.preserveResults) {
         remoteOptions.value = [];
-        localFilteredOptions.value = null;
+        localFilter.value = null;
       }
       doCloseAndBlur();
     });

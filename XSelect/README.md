@@ -242,6 +242,16 @@ Con `preserve-results`, los resultados de la ultima busqueda se mantienen al rea
 
 La opcion "Agregar nuevo" aparece al final de la lista y emite el evento `click-new` para abrir un modal de creacion.
 
+## Filtro local y opciones que llegan después (v2.37.1)
+
+Con `filter-local`, las opciones pueden llegar **después** de que el campo ya tiene su valor
+(lo normal en un formulario de edición: el registro llega antes que los catálogos).
+
+**Qué se corrigió:** QSelect 2.35 pide las opciones apenas se monta si el valor no tiene
+etiqueta. El filtro local guardaba la lista ya filtrada —vacía en ese momento— y no volvía a
+mirar `options`: el campo mostraba el **id** y el desplegable salía sin opciones. Ahora guarda
+el texto escrito y filtra las opciones vigentes.
+
 ## Prop `help` (v2.4.40)
 
 Muestra un ícono **"?"** con tooltip informativo (usa [XHelpTip](../XHelpTip/README.md)).
