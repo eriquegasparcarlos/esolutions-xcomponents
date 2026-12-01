@@ -165,6 +165,9 @@ Con búsqueda (`filter-local` o `remote-url`) el múltiple sigue mostrando lo el
 solo se ponen al select simple (desde 2.36.1; antes escondían los chips y, al volver a hacer clic en una opción, se
 desmarcaba).
 
+Con `filter-local`, el filtro se descarta al cerrarse la lista (desde 2.37.2): si el valor cambia después por código, el
+select encuentra su opción y muestra su nombre, no el valor crudo.
+
 ### Obtener objeto completo al seleccionar
 
 ```vue

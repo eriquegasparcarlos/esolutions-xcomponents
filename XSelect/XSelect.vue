@@ -274,6 +274,15 @@ function onPopupShow() {
   onFocus();
 }
 
+// Al cerrarse la lista se descarta lo escrito en el filtro local (2.37.2): la lista seguía filtrada, y si el valor
+// cambiaba por código (un formulario que se reinicia, una regla que lo pone) el select no encontraba su opción entre
+// las filtradas y mostraba el valor crudo («0101» en vez de «Venta interna»).
+function onPopupHide() {
+  if (props.filterLocal && !props.remoteUrl) {
+    localFilter.value = null;
+  }
+}
+
 // Cerrar popup al perder foco (tab, click afuera, o enfoque programático en otro input)
 function handleBlur() {
   if (!props.closeOnBlur) return;
@@ -383,6 +392,7 @@ function onSelect(val) {
               :options="optionsToShow"
               @focus="onFocus"
               @popup-show="onPopupShow"
+              @popup-hide="onPopupHide"
               @blur="handleBlur"
               @filter="onFilter"
               @update:model-value="onSelect"
