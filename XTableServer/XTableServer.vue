@@ -374,16 +374,30 @@ const isMobileView = computed(
   () => $q.platform.is.mobile || $q.screen.width < mobileMaxWidth.value
 )
 
+/** Lo que guarda un filtro y se compara o se restaura. */
+const FILTER_KEYS = ['value', 'dateStart', 'dateEnd', 'monthStart', 'monthEnd']
+const sinValor = (v) => (v === undefined || v === '' ? null : v)
+
 /**
- * Indica si hay al menos un filtro con valor REAL (input, select, fecha, etc.).
- * Sirve para diferenciar "tabla nueva sin datos" vs "filtro sin resultados".
+ * Los valores con que llego cada filtro del backend, ya con su default (v2.37.4): `{ [name]: { value, dateStart, ... } }`.
+ * Contra ellos se decide si un filtro esta puesto, y «Limpiar filtros» vuelve a ellos.
+ */
+const filterDefaults = ref({})
+
+/**
+ * Indica si el usuario cambio algun filtro de como llego del backend (input, select, fecha, etc.).
+ * Sirve para diferenciar "tabla nueva sin datos" vs "filtro sin resultados", y para ofrecer
+ * «Limpiar filtros» solo cuando hay algo que limpiar.
  *
- * El valor 'all' NO cuenta como filtro activo — es el placeholder default de
- * los selects con includeAllOption (significa "sin filtrar").
+ * Hasta v2.37.3 se comparaba contra vacio: un filtro que nace con valor (un select con default,
+ * el periodo del mes) contaba como puesto aunque nadie lo tocara, y la tabla ofrecia «Limpiar
+ * filtros» en una vista sin filtrar. Un filtro sin valores guardados (no deberia pasar) usa la
+ * regla vieja: 'all' no cuenta, es el placeholder de los selects con includeAllOption.
  */
 const hasActiveFilters = computed(() => {
   return filters.value.some(f => {
-    // Un filtro de botones siempre tiene uno elegido: cuenta solo si no es el de por defecto.
+    const original = filterDefaults.value[f.name]
+    if (original) return FILTER_KEYS.some(k => sinValor(f[k]) !== sinValor(original[k]))
     if (f.type === 'buttons') return f.value !== (f.default ?? null)
     if (f.value !== null && f.value !== undefined && f.value !== '' && f.value !== 'all') return true
     if (f.dateStart || f.dateEnd) return true
@@ -793,6 +807,12 @@ const fetchColumnsAndData = async () => {
       suppressFilterFetch.value = false
     }
 
+    // Como quedo cada filtro al llegar (despues de los dependientes, que pueden pasar a 'all'):
+    // contra esto se mide si el usuario filtro y a esto vuelve «Limpiar filtros».
+    filterDefaults.value = Object.fromEntries(filters.value.map((f) => [
+      f.name, Object.fromEntries(FILTER_KEYS.map((k) => [k, sinValor(f[k])])),
+    ]))
+
     headerButtons.value = response.data.headerButtons || []
     bulkActions.value = response.data.bulkActions || []
 
@@ -1073,9 +1093,18 @@ const setFilterValues = (savedFilters) => {
   filterData()
 }
 
-/** Limpia todos los filtros (value + rangos de fecha/mes) y re-fetch. */
+/**
+ * Devuelve cada filtro a como llego del backend (value + rangos de fecha/mes) y re-fetch.
+ * Hasta v2.37.3 los dejaba vacios: un filtro con default («Por hacer», el mes) quedaba en
+ * blanco y el backend lo volvia a tomar como su default, asi que limpiar no cambiaba nada.
+ */
 function clearFilters() {
   filters.value.forEach(f => {
+    const original = filterDefaults.value[f.name]
+    if (original) {
+      for (const k of FILTER_KEYS) f[k] = original[k]
+      return
+    }
     f.value = f.type === 'buttons' ? (f.default ?? null) : f.includeAllOption ? 'all' : null
     f.dateStart = null
     f.dateEnd = null
@@ -1580,13 +1609,17 @@ defineExpose({
       <template v-slot:no-data>
         <div v-if="!loading" class="x-table-empty-state">
           <template v-if="!isSourceEmpty">
-            <slot name="no-results" :clear-filters="clearFilters">
+            <slot name="no-results" :clear-filters="clearFilters" :has-active-filters="hasActiveFilters">
               <q-icon :name="ic('search')" size="48px" class="x-table-empty-state__icon" />
               <div class="x-table-empty-state__title">No se encontraron resultados</div>
+              <!-- «Limpiar filtros» solo si el usuario cambio alguno: con los de fabrica no hay nada que limpiar. -->
               <div class="x-table-empty-state__subtitle">
-                Intenta ajustar los filtros aplicados o limpiarlos para ver todos los registros.
+                {{ hasActiveFilters
+                  ? 'Intenta ajustar los filtros aplicados o limpiarlos para volver a la vista inicial.'
+                  : 'No hay registros en esta vista. Cambia los filtros para ver otros.' }}
               </div>
-              <x-button label="Limpiar filtros"
+              <x-button v-if="hasActiveFilters"
+                        label="Limpiar filtros"
                         :icon="ic('filter-clear')"
                         color="primary"
                         outline

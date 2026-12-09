@@ -31,6 +31,12 @@ Con `hide-header-when-empty` se vuelve al comportamiento anterior a v2.33.0: si 
 
 El slot `#no-data` sigue recibiendo `newAction` y `performAction` para armar un empty-state propio.
 
+### «No hay registros» o «No se encontraron resultados»
+
+Con `meta.unfiltered_total` (el total sin los filtros del usuario) la tabla sabe si esta vacia de origen («No hay registros») o si los filtros no alcanzan nada («No se encontraron resultados»). Sin ese dato lo adivina: vacia de origen si el usuario no cambio ningun filtro.
+
+Desde v2.37.4 un filtro cuenta como puesto solo si el usuario lo cambio de como llego del backend (su `value`, `default`, fechas o meses de fabrica), no por tener valor: un select que nace en «Por hacer» o el periodo del mes no son filtros puestos. Por eso «Limpiar filtros» aparece solo cuando hay algo que limpiar, y al usarlo cada filtro vuelve a sus valores de fabrica (hasta v2.37.3 quedaban vacios, y el backend los volvia a leer como su default: el boton no cambiaba nada). El slot `#no-results` recibe `clearFilters` y `hasActiveFilters`.
+
 ## Eventos
 
 | Evento | Payload | Descripcion |
