@@ -59,10 +59,11 @@ const emit = defineEmits(['cell-action']);
              :class="['q-mx-xs x-badge', { 'cursor-pointer': cell.action }]"
              @click="cell.action && emit('cell-action', cell.action)"></x-badge>
 
-    <!-- CHIP -->
+    <!-- CHIP. Sin ícono va `undefined`, no `ic()`: sin nombre `ic()` da '' y QChip solo omite el ícono con
+         undefined; con '' dibujaba uno vacío de 1em que corría el texto a la derecha. -->
     <q-chip v-else-if="cell.type_input === 'chip'"
             :color="cell.color || 'primary'"
-            :icon="ic(cell.icon || undefined)"
+            :icon="cell.icon ? ic(cell.icon) : undefined"
             text-color="white"
             dense
             class="q-mx-xs">
