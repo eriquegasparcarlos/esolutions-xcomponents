@@ -176,8 +176,8 @@ El componente expone variables CSS para personalizacion:
 ```scss
 .custom-checkbox {
   --x-checkbox-size: 20px;
-  --x-checkbox-color: var(--q-primary);
-  --x-checkbox-border-color: rgba(0, 0, 0, 0.24);
+  --x-checkbox-color: var(--x-brand); /* borde al pasar el mouse y halo del foco */
+  --x-checkbox-border-color: rgba(0, 0, 0, 0.24); /* borde sin marcar */
   --x-checkbox-border-radius: 4px;
   --x-checkbox-label-color: #1d1d1d;
   --x-checkbox-label-font-size: 14px;
@@ -186,6 +186,10 @@ El componente expone variables CSS para personalizacion:
 }
 ```
 
+Marcada o indeterminada, la casilla toma el color del prop `color` (relleno y borde), como
+en Quasar; `--x-checkbox-color` no lo cambia. Deshabilitada y marcada conserva ese color,
+atenuado.
+
 ### Ejemplo de personalizacion
 
 ```vue
@@ -193,6 +197,7 @@ El componente expone variables CSS para personalizacion:
   <XCheckbox
     v-model="valor"
     label="Checkbox personalizado"
+    color="purple"
     class="my-checkbox"
   />
 </template>
@@ -201,7 +206,7 @@ El componente expone variables CSS para personalizacion:
 .my-checkbox {
   --x-checkbox-size: 24px;
   --x-checkbox-border-radius: 50%;
-  --x-checkbox-color: #9c27b0;
+  --x-checkbox-color: #9c27b0; /* el hover y el foco, del mismo color que la marcada */
 }
 </style>
 ```

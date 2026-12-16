@@ -59,39 +59,33 @@
   // --------------------------------------------------------------------------
   // Estados
   // --------------------------------------------------------------------------
-  // Hover
+  // Quasar 2 marca el estado en el inner: `.q-checkbox__inner--truthy`, `--falsy` e
+  // `--indet` (no existe `.q-checkbox--checked`). Marcada o indeterminada, Quasar pinta el
+  // relleno con el color del prop `color` (currentColor); aquí solo se ajusta el borde.
+
+  // Hover: solo sin marcar (marcada, el borde ya es el del relleno)
   .q-checkbox:not(.disabled):hover {
-    .q-checkbox__bg {
+    .q-checkbox__inner--falsy .q-checkbox__bg {
       border-color: var(--x-checkbox-color);
     }
   }
 
-  // Checked
-  .q-checkbox--checked {
+  // Marcada e indeterminada: el borde del mismo color que el relleno. Sin esto quedaba el
+  // de --x-checkbox-border-color (gris) alrededor del color
+  .q-checkbox__inner--truthy,
+  .q-checkbox__inner--indet {
     .q-checkbox__bg {
-      background-color: var(--x-checkbox-color) !important;
-      border-color: var(--x-checkbox-color) !important;
-    }
-
-    .q-checkbox__svg {
-      color: white;
+      border-color: currentColor;
     }
   }
 
-  // Indeterminate
-  .q-checkbox--indeterminate {
-    .q-checkbox__bg {
-      background-color: var(--x-checkbox-color) !important;
-      border-color: var(--x-checkbox-color) !important;
-    }
-  }
-
-  // Disabled
+  // Disabled: el fondo gris solo sin marcar. Marcada conserva su relleno (atenuado por la
+  // opacidad); con el gris, el check blanco no se veía y la casilla parecía vacía
   .q-checkbox.disabled {
     opacity: 0.6;
     cursor: not-allowed;
 
-    .q-checkbox__bg {
+    .q-checkbox__inner--falsy .q-checkbox__bg {
       background-color: #f5f5f5;
     }
   }
