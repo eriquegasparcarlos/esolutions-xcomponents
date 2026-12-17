@@ -39,7 +39,7 @@ Ademas, soporta todos los atributos de `QInput` de Quasar como `label`, `type`, 
 | `after` | Contenido despues del input |
 | `prepend` | Icono/contenido dentro del input (izquierda) |
 | `append` | Icono/contenido dentro del input (derecha) |
-| `hint` | Texto de ayuda debajo del input |
+| `hint` | Texto de ayuda debajo del input (en gris; el rojo queda solo para el error) |
 | `error` | Mensaje de error personalizado |
 | `counter` | Contador de caracteres |
 | `loading` | Indicador de carga |

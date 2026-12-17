@@ -110,7 +110,9 @@
     padding-top: $x-spacing-xs;
   }
 
-  .q-field__messages {
+  // Rojo solo con error: el hint (ayuda) se queda en el gris de Quasar.
+  &.q-field--error .q-field__messages,
+  .q-field--error .q-field__messages {
     color: $x-negative;
   }
 
