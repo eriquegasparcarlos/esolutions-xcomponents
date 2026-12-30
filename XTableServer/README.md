@@ -201,11 +201,11 @@ Retorna los datos paginados.
 
 ## Cuando aparece la vista de tarjetas
 
-Dos condiciones, cualquiera de las dos basta:
+Cuando la **ventana** mide menos que `mobileBreakpoint`. Por defecto `'md'`, o sea
+**< 1024 px**.
 
-- `$q.platform.is.mobile` — un movil o tablet real, al margen del ancho.
-- La **ventana** mide menos que `mobileBreakpoint`. Por defecto `'md'`, o sea
-  **< 1024 px**.
+> Hasta v2.37 bastaba ademas con que el equipo fuera movil (`$q.platform.is.mobile`): un iPad
+> acostado (1180 px) mostraba tarjetas con cuatro datos donde entra la tabla entera.
 
 ```vue
 <!-- el corte por defecto: tarjetas bajo 1024 px -->
@@ -296,10 +296,16 @@ Sin `topFields`/`bottomFields`, la tarjeta se ve igual que antes (solo left/righ
 
 Si **no** se envia `mobileConfig` desde el backend, el componente genera una configuracion automatica:
 
-- Usa las primeras 2 columnas visibles para el lado izquierdo
-- Usa las siguientes 2 columnas para el lado derecho
-- El titulo del bottom sheet es la primera columna
-- El subtitulo es la segunda columna
+- Elige las columnas por lo que son (`mobileFields.js`), no por su posicion:
+  - la foto o el avatar, a la izquierda de la fila;
+  - el titulo: el nombre, si adelante hay un codigo; si no, la primera columna;
+  - debajo del titulo, las dos que siguen;
+  - a la derecha, el importe y el estado (los dos, si son dos: el del pago y el del documento).
+- Desde 600 px la fila muestra ademas hasta cuatro columnas mas, con su etiqueta.
+- Lo que no entra se ve completo al tocar la fila, aunque no tenga acciones.
+
+Hasta v2.37 eran las cuatro primeras columnas: un catalogo con foto y codigo adelante salia sin el nombre, y un
+comprobante sin su estado. `XTable` usa las mismas reglas.
 
 ## Clase por fila (`_row_class`)
 
@@ -497,11 +503,13 @@ Qué conviene saber:
 
 ## Vista Movil
 
-En dispositivos moviles (`$q.platform.is.mobile || $q.screen.lt.lg`):
+Con la ventana por debajo de `mobileBreakpoint` (ver «Cuando aparece la vista de tarjetas»):
 
 1. **Tabla compacta**: Las filas se muestran en formato compacto con campos izquierda/derecha
 2. **Bottom Sheet**: Al hacer click en una fila, se abre un menu inferior con todas las acciones
 3. **Sin header de tabla**: Se oculta el encabezado para ahorrar espacio
+4. **Filtros plegados**: Por debajo de 600 px, con tres filtros o mas queda a la vista el buscador (o el primero) y los de
+   botones; el resto se abre con «Filtros», que cuenta los que el usuario cambio
 
 ## Componentes Internos
 

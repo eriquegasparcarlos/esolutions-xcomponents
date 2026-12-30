@@ -3,17 +3,23 @@
   height: 40px;
 }
 
-/* Wrap en varias filas */
-.x-button-toggle--wrap .q-btn-group {
+/* Wrap en varias filas. La raíz de QBtnToggle ya ES el `.q-btn-group`: las reglas van sobre ella. */
+.x-button-toggle--wrap {
   flex-wrap: wrap;
+  height: auto;
+  min-height: 40px;
 }
 
 /* Scroll horizontal */
-.x-button-toggle--scroll .q-btn-group {
+.x-button-toggle--scroll {
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.x-button-toggle--scroll::-webkit-scrollbar {
+  display: none;
 }
 .x-button-toggle--scroll .q-btn {
   flex: 0 0 auto;

@@ -24,6 +24,8 @@ import XDialog from '@/components/XDialog/XDialog.vue'
 | `showScrollArea` | `Boolean` | `true` | Mostrar area de scroll |
 | `showButtonClose` | `Boolean` | `false` | Mostrar boton de cerrar en el header |
 | `loading` | `Boolean` | `false` | Mostrar indicador de carga |
+| `fullScreen` | `Boolean` | `false` | Ocupa toda la pantalla. En un celular: `:full-screen="$q.screen.lt.sm"` |
+| `autofocus` | `Boolean \| String` | `true` | Al abrir, pone el cursor en el primer campo. En una pantalla tactil no lo hace, porque abre el teclado; un selector CSS (`autofocus=".monto input"`) lo pide tambien ahi |
 
 ## Eventos
 

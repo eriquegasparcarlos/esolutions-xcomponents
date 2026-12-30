@@ -48,11 +48,18 @@
   &.x-button--size-xs {
     --x-button-height: 24px;
     --x-button-padding-x: 8px;
+    // Quasar escribe en línea 8px para xs y 10px para sm: no se leen. El ícono conserva su tamaño.
+    font-size: 11px !important;
+
+    .q-icon { font-size: 14px; }
   }
 
   &.x-button--size-sm {
     --x-button-height: #{$x-button-height-sm};
     --x-button-padding-x: 12px;
+    font-size: 12px !important;
+
+    .q-icon { font-size: 17px; }
   }
 
   &.x-button--size-lg {

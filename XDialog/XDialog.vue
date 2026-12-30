@@ -183,7 +183,10 @@ const onShow = () => {
   emit('show')
   // Detectar si el contenido excede el alto y necesita scroll
   setupScrollDetection()
-  if (props.autofocus) {
+  // Con el dedo, el foco abre el teclado de la pantalla y tapa medio dialogo antes de poder leerlo: ahi solo se enfoca
+  // si el dialogo pide un campo concreto.
+  const usesTouch = window.matchMedia?.('(pointer: coarse)').matches
+  if (props.autofocus && (!usesTouch || typeof props.autofocus === 'string')) {
     nextTick(() => {
       const root = dialogCardRef.value?.$el ?? dialogCardRef.value
       if (!root) return

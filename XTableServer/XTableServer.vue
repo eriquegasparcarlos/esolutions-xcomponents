@@ -20,6 +20,7 @@ import XButton from '../XButton/XButton.vue'
 import XLoading from '../XLoading/XLoading.vue'
 import { useDataStore } from 'stores/data.js'
 import { ic } from '../icons/index.js'
+import { cellKind, cellText, isBlankCell, pickMobileFields } from './mobileFields.js'
 
 const dataStore = useDataStore()
 
@@ -370,9 +371,9 @@ const mobileMaxWidth = computed(() => {
   return $q.screen.sizes[bp] ?? $q.screen.sizes.md
 })
 
-const isMobileView = computed(
-  () => $q.platform.is.mobile || $q.screen.width < mobileMaxWidth.value
-)
+// Solo el ancho: hasta v2.37 bastaba con que el equipo fuera movil, y un iPad acostado (1180 px)
+// mostraba tarjetas con cuatro datos donde entra la tabla entera.
+const isMobileView = computed(() => $q.screen.width < mobileMaxWidth.value)
 
 /** Lo que guarda un filtro y se compara o se restaura. */
 const FILTER_KEYS = ['value', 'dateStart', 'dateEnd', 'monthStart', 'monthEnd']
@@ -405,6 +406,37 @@ const hasActiveFilters = computed(() => {
     return false
   })
 })
+
+// -------------------------
+// Filtros plegados en el telefono
+// -------------------------
+/** Desde cuantos filtros se pliegan: con dos entran los dos sin empujar la lista. */
+const FOLD_FROM = 3
+const isPhone = computed(() => $q.screen.width < 600)
+const filtersOpen = ref(false)
+
+/**
+ * En el telefono cada filtro ocupa una fila: con cinco, la primera fila de la tabla quedaba
+ * debajo de la pantalla. Se deja uno a la vista (el buscador; si no hay, el primero) mas los
+ * de botones, y el resto se abre con «Filtros».
+ */
+const foldedFilters = computed(() => {
+  if (!isPhone.value) return []
+  const fields = filters.value.filter((f) => f.type !== 'buttons')
+  if (fields.length < FOLD_FROM) return []
+  const main = fields.find((f) => f.type === 'input') ?? fields[0]
+  return fields.filter((f) => f !== main)
+})
+
+const isFilterChanged = (f) => {
+  const original = filterDefaults.value[f.name]
+  return !!original && FILTER_KEYS.some((k) => sinValor(f[k]) !== sinValor(original[k]))
+}
+
+/** Los plegados que el usuario cambio: se cuentan en el boton, para que no filtren a escondidas. */
+const foldedChangedCount = computed(() => foldedFilters.value.filter(isFilterChanged).length)
+
+const isFilterHidden = (f) => !filtersOpen.value && foldedFilters.value.includes(f)
 
 /**
  * Total del scope base SIN los filtros ajustables por el usuario, enviado por
@@ -488,26 +520,52 @@ const mobileConfig = computed(() => {
     return mobileConfigBackend.value
   }
 
-  // Fallback automatico: usar las primeras columnas visibles (excluyendo actions)
-  const visibleCols = columns.value.filter((c) => c.name !== 'actions')
-  const leftFields = visibleCols.slice(0, 2).map((c) => ({
-    field: c.name,
-    label: c.label,
-    position: 'left',
-  }))
-  const rightFields = visibleCols.slice(2, 4).map((c) => ({
-    field: c.name,
-    label: c.label,
-    position: 'right',
-  }))
+  // Sin configuracion se eligen por lo que son: ver mobileFields.js.
+  const picked = pickMobileFields(columns.value, rows.value)
+  const toField = (position) => (name) => ({ field: name, label: labelOf(name), position })
 
   return {
     enabled: true,
-    primaryFields: [...leftFields, ...rightFields],
-    titleField: visibleCols[0]?.name || null,
-    subtitleField: visibleCols[1]?.name || null,
+    highlightTitle: true,
+    imageField: picked.image,
+    primaryFields: [...picked.left.map(toField('left')), ...picked.right.map(toField('right'))],
+    titleField: picked.left[0] || null,
+    subtitleField: picked.left[1] || null,
+    leftWidth: picked.right.length ? undefined : '100%',
   }
 })
+
+const labelOf = (name) => columns.value.find((c) => c.name === name)?.label ?? name
+
+const mobileImageField = computed(() => mobileConfig.value.imageField || null)
+
+/** Las columnas visibles con etiqueta, menos la foto: lo que se lista al tocar la fila. */
+const mobileDetailColumns = computed(() =>
+  columns.value.filter((c) => c.name !== 'actions' && c.label && !['image', 'control'].includes(cellKind(c.name, rows.value))),
+)
+
+/** Del ancho de una tablet en adelante la fila muestra ademas lo que en el telefono queda en el detalle. */
+const REST_MAX = 4
+const mobileRestFields = computed(() => {
+  if (isPhone.value) return []
+  const c = mobileConfig.value
+  const shown = [c.imageField, ...[c.primaryFields, c.topFields, c.bottomFields].flatMap((l) => (l || []).map((f) => f.field))]
+  return mobileDetailColumns.value.filter((col) => !shown.includes(col.name)).slice(0, REST_MAX)
+    .map((col) => ({ field: col.name, label: col.label }))
+})
+
+/** Los datos de la fila tocada, sin los vacios ni los que ya dice el titulo del menu. */
+const selectedDetails = computed(() => {
+  if (!selectedRow.value) return []
+  const { titleField, subtitleField } = mobileConfig.value
+  return mobileDetailColumns.value
+    .map((c) => ({ name: c.name, label: c.label, cell: selectedRow.value[c.name] }))
+    .filter((d) => !isBlankCell(d.cell))
+    .filter((d) => typeof d.cell === 'object' || ![titleField, subtitleField].includes(d.name))
+})
+
+/** Los campos con algo que mostrar en ESA fila: un dato vacio no deja su renglon en blanco. */
+const filledFields = (fields, row) => fields.filter((f) => !isBlankCell(getMobileFieldValue(row, f)))
 
 const mobileLeftFields = computed(
   () => mobileConfig.value.primaryFields?.filter((f) => f.position === 'left') || [],
@@ -577,15 +635,7 @@ function getMobileFieldValue(row, field) {
 
 // Extraer texto plano de un valor (para el titulo del bottom sheet)
 function getDisplayText(row, fieldName) {
-  if (!row || !fieldName) return ''
-  const value = row[fieldName]
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string' || typeof value === 'number') return value
-  // Si es un objeto cell, extraer el valor
-  if (typeof value === 'object') {
-    return value.value || value.label || ''
-  }
-  return ''
+  return row && fieldName ? cellText(row[fieldName]) : ''
 }
 
 useMeta(() => ({
@@ -1145,7 +1195,7 @@ defineExpose({
       <div class="x-table-header-left">
         <!-- Contenido opcional a la izquierda del título (ej. botón de volver) -->
         <slot name="header-left" />
-        <div>
+        <div class="x-table-header-text">
           <div class="text-h6">
             {{ tableTitle }}
             <q-badge v-if="tableBadge" :color="tableBadge.color" class="q-ml-sm text-body2 q-pa-xs">{{ tableBadge.label }}</q-badge>
@@ -1155,7 +1205,7 @@ defineExpose({
           </div>
         </div>
       </div>
-      <div>
+      <div class="x-table-header-actions">
         <template v-for="button in headerButtons" :key="button.action">
           <q-btn
             v-if="
@@ -1281,9 +1331,10 @@ defineExpose({
       </div>
     </q-card-section>
 
-    <q-card-section v-if="initialLoadDone && filters.length > 0 && !isTrulyEmpty" class="q-py-md">
+    <q-card-section v-if="initialLoadDone && filters.length > 0 && !isTrulyEmpty" class="q-py-md x-table-server-filters">
       <div class="row q-col-gutter-md">
-        <div v-for="filter in filters" :key="filter.name" :class="filter.class">
+        <!-- En el telefono los filtros de mas se pliegan (v-show: conservan lo elegido). -->
+        <div v-for="filter in filters" v-show="!isFilterHidden(filter)" :key="filter.name" :class="filter.class">
           <x-input
             v-if="filter.type === 'input'"
             v-model="filter.value"
@@ -1367,6 +1418,24 @@ defineExpose({
             </button>
           </div>
         </div>
+      </div>
+
+      <div v-if="foldedFilters.length" class="x-table-server-filters__more">
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          :aria-expanded="filtersOpen ? 'true' : 'false'"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <q-icon :name="ic('filters')" size="16px" class="q-mr-sm" />
+          {{ filtersOpen ? 'Ocultar filtros' : `Más filtros (${foldedFilters.length})` }}
+        </q-btn>
+        <span v-if="!filtersOpen && foldedChangedCount" class="x-table-server-filters__on">
+          {{ foldedChangedCount }} en uso
+        </span>
+        <q-space />
+        <q-btn v-if="hasActiveFilters" flat no-caps @click="clearFilters">Limpiar</q-btn>
       </div>
     </q-card-section>
 
@@ -1493,7 +1562,10 @@ defineExpose({
           <q-td colspan="100%" class="q-py-sm">
             <!-- Fila = 2 columnas: datos (ancho auto) + chevron (30px, centrado vertical).
                  Toda la fila abre el menu; el chevron es solo pista visual. -->
-            <div class="x-table-mobile-row__content">
+            <div class="x-table-mobile-row__content" :class="{ 'x-table-mobile-row__content--title': mobileConfig.highlightTitle }">
+              <div v-if="mobileImageField" class="x-table-mobile-row__image">
+                <x-cell-renderer :cell="props.row[mobileImageField]" />
+              </div>
               <div class="x-table-mobile-row__data">
                 <!-- TOP: ancho completo (opcional). Para campos anchos como correo/nombre. -->
                 <div v-if="mobileTopFields.length" class="x-table-mobile-row__top">
@@ -1506,21 +1578,30 @@ defineExpose({
                 <!-- MEDIO: izquierda / derecha -->
                 <div class="x-table-mobile-row__middle">
                   <!-- Columna izquierda (ancho configurable, mismo para todas las filas) -->
-                  <div class="x-table-mobile-row__left" :style="{ flexBasis: mobileLeftWidth }">
-                    <template v-for="(field, idx) in mobileLeftFields" :key="idx">
+                  <div class="x-table-mobile-row__left" :style="{ flexBasis: mobileRestFields.length ? '36%' : mobileLeftWidth }">
+                    <template v-for="(field, idx) in filledFields(mobileLeftFields, props.row)" :key="idx">
                       <div class="ellipsis" :class="`text-${field.align || 'left'}`">
+                        <span v-if="field.withLabel" class="x-table-mobile-label">{{ field.label }}</span>
                         <x-cell-renderer :cell="getMobileFieldValue(props.row, field)" />
                       </div>
                     </template>
                   </div>
+                  <!-- Tablet: los datos que siguen, con su etiqueta. -->
+                  <div v-if="mobileRestFields.length" class="x-table-mobile-row__rest">
+                    <div v-for="field in mobileRestFields" :key="field.field" class="x-table-mobile-row__rest-item">
+                      <div class="x-table-mobile-label ellipsis">{{ field.label }}</div>
+                      <div class="ellipsis"><x-cell-renderer :cell="props.row[field.field]" /></div>
+                    </div>
+                  </div>
                   <!-- Columna derecha (toma el resto, mismo para todas las filas) -->
                   <div class="x-table-mobile-row__right">
-                    <template v-for="(field, idx) in mobileRightFields" :key="idx">
+                    <template v-for="(field, idx) in filledFields(mobileRightFields, props.row)" :key="idx">
                       <div
                         class="ellipsis"
                         :class="`text-${field.align || 'right'}`"
                         :style="field.truncate ? { maxWidth: field.truncate + 'px' } : {}"
                       >
+                        <span v-if="field.withLabel" class="x-table-mobile-label">{{ field.label }}</span>
                         <x-cell-renderer :cell="getMobileFieldValue(props.row, field)" />
                       </div>
                     </template>
@@ -1668,6 +1749,14 @@ defineExpose({
         :text-left="getDisplayText(selectedRow, mobileConfig.titleField)"
         :text-right="getDisplayText(selectedRow, mobileConfig.subtitleField)"
       />
+
+      <!-- Todos los datos de la fila: en la tarjeta entran solo los principales. -->
+      <div v-if="selectedDetails.length > 1" class="x-table-mobile-details">
+        <div v-for="d in selectedDetails" :key="d.name" class="x-table-mobile-details__item">
+          <div class="x-table-mobile-label">{{ d.label }}</div>
+          <x-cell-renderer :cell="d.cell" />
+        </div>
+      </div>
       <!-- Botones directos (sin menú) en horizontal -->
       <q-item v-if="getDirectActions(selectedRow).length > 0">
         <q-item-section>

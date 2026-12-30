@@ -43,6 +43,7 @@
   "grid": "layout-grid",
   "list": "list",
   "table": "table",
+  "filters": "funnel",
   "filter-clear": "funnel-x",
   "sort-asc": "arrow-up",
   "sort-desc": "arrow-down",

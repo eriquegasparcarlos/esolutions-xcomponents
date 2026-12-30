@@ -20,6 +20,7 @@
   // --------------------------------------------------------------------------
   .x-input {
     flex: 1;
+    min-width: 0;
   }
 
   // --------------------------------------------------------------------------
@@ -88,30 +89,8 @@
   }
 }
 
-// --------------------------------------------------------------------------
-// Responsivo
-// --------------------------------------------------------------------------
-@media (max-width: 599px) {
-  .x-input-search-person {
-    flex-direction: column;
-
-    .x-button {
-      width: 100%;
-      margin-left: 0;
-      margin-top: $x-spacing-sm;
-    }
-  }
-
-  .x-input-search-person-inline {
-    flex-direction: row;
-
-    .x-button {
-      width: auto;
-      margin-left: var(--x-search-person-gap);
-      margin-top: 0;
-    }
-  }
-}
+// En el celular tambien van en una fila: once digitos y el boton entran en 320 px. (Antes se apilaban y, con
+// `align-items: flex-end`, el campo quedaba angosto y corrido a la derecha.)
 
 // --------------------------------------------------------------------------
 // Estilos para tipos de documento

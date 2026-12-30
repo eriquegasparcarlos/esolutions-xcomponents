@@ -300,6 +300,12 @@
     max-width: 95vw !important;
   }
 
+  // A pantalla completa va de borde a borde: con el 95 % quedaba una franja a cada lado.
+  .x-dialog .q-dialog__inner--maximized .x-dialog-card {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+
   .x-dialog-title {
     padding: 0 $x-spacing-md;
 

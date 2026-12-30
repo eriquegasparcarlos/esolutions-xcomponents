@@ -6,6 +6,7 @@ import XInput from '../XInput/XInput.vue'
 import XMobileMenuAction from '../XTableServer/XMobileMenuAction.vue'
 import MobileLinkTitle from '../Mobile/MobileLinkTitle.vue'
 import { ic } from '../icons/index.js'
+import { pickMobileFields } from '../XTableServer/mobileFields.js'
 
 defineOptions({
   name: 'XTable',
@@ -232,27 +233,24 @@ const filteredRows = computed(() => {
 // --- Mobile config (con fallback auto) ---
 const mobileConfigResolved = computed(() => {
   if (props.mobileConfig) return props.mobileConfig
-  // Fallback: primeras 2 cols a la izquierda, siguientes 2 a la derecha (excluye actions)
-  const visibleCols = props.columns.filter(c => c.name !== 'actions')
-  const leftFields = visibleCols.slice(0, 2).map(c => ({
-    field: c.field || c.name,
-    label: c.label,
-    position: 'left',
-    align: 'left',
-  }))
-  const rightFields = visibleCols.slice(2, 4).map(c => ({
-    field: c.field || c.name,
-    label: c.label,
-    position: 'right',
-    align: 'right',
-  }))
+  // Sin configuracion, las mismas reglas que XTableServer; lo que no entra va debajo con su etiqueta: esta tabla no
+  // siempre tiene un menu donde mostrarlo.
+  const picked = pickMobileFields(props.columns.filter((c) => c.name !== 'actions'))
+  const toField = (position) => (name) => {
+    const col = props.columns.find((c) => c.name === name)
+    return { name, field: col.field || name, label: col.label, position, align: position }
+  }
+  const left = picked.left.map(toField('left'))
   return {
-    leftWidth: '60%',
-    primaryFields: [...leftFields, ...rightFields],
-    titleField: visibleCols[0]?.field || visibleCols[0]?.name || null,
-    subtitleField: visibleCols[1]?.field || visibleCols[1]?.name || null,
+    leftWidth: picked.right.length ? '60%' : '100%',
+    highlightTitle: true,
+    primaryFields: [...left, ...picked.right.map(toField('right'))],
+    restFields: picked.rest.map(toField('left')),
+    titleField: left[0]?.field || null,
+    subtitleField: left[1]?.field || null,
   }
 })
+const mobileRestFields = computed(() => mobileConfigResolved.value.restFields || [])
 
 const mobileLeftFields = computed(
   () => mobileConfigResolved.value.primaryFields?.filter(f => f.position === 'left') || []
@@ -263,11 +261,11 @@ const mobileRightFields = computed(
 const mobileLeftWidth = computed(() => mobileConfigResolved.value.leftWidth || '60%')
 
 function getMobileFieldValue(row, field) {
-  return row?.[field.field] ?? ''
+  return (typeof field.field === 'function' ? field.field(row) : row?.[field.field]) ?? ''
 }
 function getDisplayText(row, fieldName) {
   if (!row || !fieldName) return ''
-  return row[fieldName] ?? ''
+  return (typeof fieldName === 'function' ? fieldName(row) : row[fieldName]) ?? ''
 }
 
 // --- Mobile bottom sheet ---
@@ -297,6 +295,8 @@ function onMobileRowClick(evt, row, idx) {
 // --- Slots ---
 const hasHeaderSlot = computed(() => !!slots.header || !!slots['header-buttons'] || !!props.title || props.searchable)
 const hasMobileActionsSlot = computed(() => !!slots['mobile-actions'])
+// Sin menu de celular, los botones de la columna de acciones van en la fila: antes ahi no habia como editar ni eliminar.
+const hasInlineActions = computed(() => !hasMobileActionsSlot.value && !!slots['body-cell-actions'])
 
 /**
  * La fila mobile es interactiva si hay slot de acciones O hay listener @row-click.
@@ -384,16 +384,16 @@ defineExpose({ clearSearch, closeMobileActions })
           @click="isRowInteractive ? onMobileRowClick($event, props.row, props.rowIndex) : null"
         >
           <q-td colspan="100%" class="q-py-sm">
-            <div class="x-table-mobile-row__content">
+            <div class="x-table-mobile-row__content" :class="{ 'x-table-mobile-row__content--title': mobileConfigResolved.highlightTitle }">
               <!-- Columna izquierda -->
               <div class="x-table-mobile-row__left" :style="{ flexBasis: mobileLeftWidth }">
                 <template v-for="(field, idx) in mobileLeftFields" :key="idx">
                   <div class="ellipsis" :class="`text-${field.align || 'left'}`">
                     <slot
-                      :name="`body-cell-${field.field}`"
+                      :name="`body-cell-${field.name || field.field}`"
                       :row="props.row"
                       :value="getMobileFieldValue(props.row, field)"
-                      :col="{ name: field.field, field: field.field, label: field.label }"
+                      :col="{ name: field.name || field.field, field: field.field, label: field.label }"
                     >
                       {{ getMobileFieldValue(props.row, field) }}
                     </slot>
@@ -405,10 +405,10 @@ defineExpose({ clearSearch, closeMobileActions })
                 <template v-for="(field, idx) in mobileRightFields" :key="idx">
                   <div class="ellipsis" :class="`text-${field.align || 'right'}`">
                     <slot
-                      :name="`body-cell-${field.field}`"
+                      :name="`body-cell-${field.name || field.field}`"
                       :row="props.row"
                       :value="getMobileFieldValue(props.row, field)"
-                      :col="{ name: field.field, field: field.field, label: field.label }"
+                      :col="{ name: field.name || field.field, field: field.field, label: field.label }"
                     >
                       {{ getMobileFieldValue(props.row, field) }}
                     </slot>
@@ -418,6 +418,23 @@ defineExpose({ clearSearch, closeMobileActions })
               <!-- Icono action: kebab si hay menu, chevron si solo click -->
               <div v-if="hasMobileActionsSlot" class="x-table-mobile-row__action">
                 <q-icon size="1.25em" :name="ic('menu')" color="grey-7" />
+              </div>
+              <div v-else-if="hasInlineActions" class="x-table-mobile-row__buttons" @click.stop>
+                <slot name="body-cell-actions" v-bind="props" :row="props.row" :value="props.row.actions" :col="{ name: 'actions' }" />
+              </div>
+            </div>
+            <!-- Las columnas que no entraron arriba -->
+            <div v-if="mobileRestFields.length" class="x-table-mobile-row__more">
+              <div v-for="field in mobileRestFields" :key="field.name">
+                <span class="x-table-mobile-label">{{ field.label }}</span>
+                <slot
+                  :name="`body-cell-${field.name}`"
+                  :row="props.row"
+                  :value="getMobileFieldValue(props.row, field)"
+                  :col="{ name: field.name, field: field.field, label: field.label }"
+                >
+                  {{ getMobileFieldValue(props.row, field) }}
+                </slot>
               </div>
             </div>
           </q-td>
