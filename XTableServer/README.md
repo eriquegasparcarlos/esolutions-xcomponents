@@ -380,6 +380,11 @@ Filter::makeButtons('status', 'Estado', [
 ], 'col-24 col-md-17'),
 ```
 
+**Variante de píldoras (opcional, desde v2.38.0).** Con `variant: 'pill'` en el filtro
+(`Filter::makeButtons(...)->variant('pill')`, esolutions/datatable >= 2.7) los botones se
+dibujan como píldoras y la opción elegida va en tinta oscura, no con el color de marca. Sin
+`variant` quedan como siempre.
+
 | Clave de la opción | Para qué |
 |---|---|
 | `id`, `name` | El valor que viaja en `filters` y el texto del botón. |

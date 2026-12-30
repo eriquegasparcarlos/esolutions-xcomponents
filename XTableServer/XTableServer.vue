@@ -1389,10 +1389,14 @@ defineExpose({
             @update:model-value="onFilterChange(filter)"
           />
 
-          <!-- Botones con su cantidad: la opción elegida queda marcada con el color de marca. -->
+          <!--
+          | Botones con su cantidad: la opción elegida queda marcada con el color de marca. Con
+          | `variant: 'pill'` (opcional) son píldoras y la elegida va en oscuro.
+          -->
           <div
             v-else-if="filter.type === 'buttons'"
             class="x-table-filter-buttons"
+            :class="{ 'x-table-filter-buttons--pill': filter.variant === 'pill' }"
             role="group"
             :aria-label="filter.label || undefined"
           >

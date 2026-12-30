@@ -532,3 +532,43 @@ body.body--dark {
 body.body--dark .x-table-filter-buttons__btn {
   border-color: rgba(255, 255, 255, 0.16);
 }
+
+// Variante opcional (`variant: 'pill'`): píldoras, y la elegida en tinta oscura en vez del color
+// de marca, para las pantallas que reservan la marca a la acción principal.
+.x-table-filter-buttons--pill {
+  gap: 6px;
+
+  .x-table-filter-buttons__btn {
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 19px;
+    background: var(--x-surface, #fff);
+    font-size: 14px;
+    font-weight: 500;
+
+    &:hover {
+      background: var(--x-surface-hover, rgba(15, 23, 42, 0.05));
+    }
+
+    &:focus-visible {
+      outline-color: #0f172a;
+    }
+  }
+
+  .x-table-filter-buttons__btn--on,
+  .x-table-filter-buttons__btn--on:hover {
+    border-color: #0f172a;
+    background: #0f172a;
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+body.body--dark .x-table-filter-buttons--pill {
+  .x-table-filter-buttons__btn--on,
+  .x-table-filter-buttons__btn--on:hover {
+    border-color: #f8fafc;
+    background: #f8fafc;
+    color: #0f172a;
+  }
+}
